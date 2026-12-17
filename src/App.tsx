@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { configured, fetchRuns } from './supabase';
 import { fmtDate, fmtDateTime, fmtRange } from './format';
@@ -69,8 +70,7 @@ function validate(r: Range): string | null {
 export default function App() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [route, setRoute] = useState(parseHash);
-  const [panelOpen, setPanelOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [open, setOpen] = useState<Menu>(null);
   const [gen, setGen] = useState<Gen>({ status: 'idle' });
   const [side, setSide] = useStored<'open' | 'closed'>('ops-side', 'open');
   const [explain, setExplain] = useStored<'on' | 'off'>('ops-explain', 'off');
@@ -131,12 +131,11 @@ export default function App() {
   const choose = (r: Range) => {
     navigate(page, r);
     setGen({ status: 'idle' });
-    setPanelOpen(false);
-    setMenuOpen(false);
+    setOpen(null);
   };
   const go = (p: Page) => {
     navigate(p, view);
-    setMenuOpen(false);
+    setOpen(null);
   };
 
   // Each tab is its own page, so start at the top when switching.
@@ -146,19 +145,9 @@ export default function App() {
   }, [page]);
 
   useEffect(() => {
-    if (!panelOpen && !menuOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setPanelOpen(false);
-        setMenuOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [panelOpen, menuOpen]);
-
-  useEffect(() => {
-    if (!mobile) setMenuOpen(false);
+    if (!mobile) return;
+    // a sheet opened on a phone should not survive a rotate to desktop width
+    return () => setOpen(null);
   }, [mobile]);
 
   const generate = async (r: Range) => {
@@ -203,18 +192,6 @@ export default function App() {
   const noteTotal = run ? run.data_quality.sales.length + run.data_quality.delivery.length + run.data_quality.people_ops.length : 0;
   const pageLabel = PAGES.find((p) => p.id === page)?.label ?? '';
 
-  const period = (
-    <PeriodControl
-      activeLabel={activePreset?.label}
-      panelOpen={panelOpen}
-      onPreset={choose}
-      onCustom={() => setPanelOpen((o) => !o)}
-      stacked={mobile}
-    />
-  );
-  const customPanel = panelOpen && (
-    <CustomPanel key={rangeKey(view)} initial={view} recent={recent} inline={mobile} onShow={choose} />
-  );
   useEffect(() => {
     if (!printing) return;
     document.documentElement.classList.add('printing');
@@ -229,16 +206,10 @@ export default function App() {
     };
   }, [printing]);
 
-  const tools = (
-    <div className="tools">
-      <ExplainSwitch on={explain === 'on'} onChange={(v) => setExplain(v ? 'on' : 'off')} />
-      <button type="button" className="print-btn" disabled={!run || printing} onClick={() => setPrinting(true)}>
-        <Icon name="print" size={16} />
-        Print report
-      </button>
-      <ThemeToggle mode={theme} onChange={setTheme} />
-    </div>
-  );
+  const startPrint = () => {
+    setOpen(null);
+    setPrinting(true);
+  };
 
   return (
     <ExplainContext.Provider value={explain === 'on'}>
@@ -316,48 +287,45 @@ export default function App() {
         )}
 
         <div className="content">
-          {mobile ? (
-            <header className="mbar">
-              <div className="mbar-row">
-                <span className="logo sm" aria-hidden="true">
-                  <Icon name="chart" size={18} />
-                </span>
-                <div className="mbar-title">
-                  <p className="mbar-page">{pageLabel}</p>
-                  <p className="mbar-period">
-                    {activePreset?.label ?? 'Custom range'}, {fmtRange(view.start, view.end)}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-                  aria-expanded={menuOpen}
-                  aria-controls="mobile-menu"
-                  onClick={() => setMenuOpen((o) => !o)}
-                >
-                  <Icon name={menuOpen ? 'x' : 'menu'} size={22} />
-                </button>
-              </div>
-              {menuOpen && (
-                <div className="sheet" id="mobile-menu">
-                  <p className="sheet-h">Reporting period</p>
-                  {period}
-                  {customPanel}
-                  <p className="sheet-h">Appearance and help</p>
-                  {tools}
-                </div>
+          <header className={mobile ? 'mbar' : 'topbar'}>
+            <div className="bar-row">
+              {mobile ? (
+                <h1 className="bar-title">{PAGES.find((p) => p.id === page)?.short}</h1>
+              ) : (
+                <p className="crumb">
+                  Report <span aria-hidden="true">/</span> <strong>{pageLabel}</strong>
+                </p>
               )}
-            </header>
-          ) : (
-            <header className="topbar">
-              <div className="topbar-row">
-                {period}
-                {tools}
+              <div className="bar-actions">
+                <PeriodMenu
+                  view={view}
+                  activeLabel={activePreset?.label}
+                  recent={recent}
+                  open={open === 'period'}
+                  mobile={mobile}
+                  setOpen={(o) => setOpen(o ? 'period' : null)}
+                  onChoose={choose}
+                />
+                {!mobile && (
+                  <button type="button" className="print-btn" disabled={!run || printing} onClick={startPrint}>
+                    <Icon name="print" size={16} />
+                    Print
+                  </button>
+                )}
+                <SettingsMenu
+                  open={open === 'settings'}
+                  mobile={mobile}
+                  setOpen={(o) => setOpen(o ? 'settings' : null)}
+                  theme={theme}
+                  setTheme={setTheme}
+                  explain={explain === 'on'}
+                  setExplain={(v) => setExplain(v ? 'on' : 'off')}
+                  canPrint={Boolean(run) && !printing}
+                  onPrint={startPrint}
+                />
               </div>
-              {customPanel}
-            </header>
-          )}
+            </div>
+          </header>
 
           <main className="main">
             {load.status === 'loading' && <p className="status">Loading reports…</p>}
@@ -415,79 +383,191 @@ export default function App() {
   );
 }
 
-function PeriodControl({
-  activeLabel,
-  panelOpen,
-  onPreset,
-  onCustom,
-  stacked,
+type Menu = null | 'period' | 'settings';
+
+/** A dropdown on desktop, a bottom sheet on phones. */
+function Popover({
+  open, onClose, mobile, title, align = 'left', trigger, children,
 }: {
-  activeLabel?: string;
-  panelOpen: boolean;
-  onPreset: (r: Range) => void;
-  onCustom: () => void;
-  stacked: boolean;
+  open: boolean; onClose: () => void; mobile: boolean; title: string; align?: 'left' | 'right';
+  trigger: React.ReactNode; children: React.ReactNode;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open || mobile) return;
+    const down = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    };
+    document.addEventListener('mousedown', down);
+    return () => document.removeEventListener('mousedown', down);
+  }, [open, mobile, onClose]);
+
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open || !mobile) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, [open, mobile]);
+
   return (
-    <div className={`seg${stacked ? ' seg-stack' : ''}`} role="group" aria-label="Reporting period">
-      {PRESETS.map((p) => (
-        <button key={p.label} type="button" aria-pressed={activeLabel === p.label} onClick={() => onPreset(p)}>
-          {p.label}
-        </button>
-      ))}
-      <button
-        type="button"
-        aria-pressed={!activeLabel}
-        aria-expanded={panelOpen}
-        aria-controls="custom-panel"
-        onClick={onCustom}
-      >
-        <Icon name="calendar" size={15} />
-        Custom range
-      </button>
+    <div className="menu-wrap" ref={ref}>
+      {trigger}
+      {open && !mobile && (
+        <div className={`pop pop-${align}`} role="dialog" aria-label={title}>
+          {children}
+        </div>
+      )}
+      {open && mobile &&
+        createPortal(
+          <div className="drawer-back" onMouseDown={onClose}>
+            <div className="drawer" role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()}>
+              <span className="drawer-grip" aria-hidden="true" />
+              <div className="drawer-head">
+                <h2>{title}</h2>
+                <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+                  <Icon name="x" size={18} />
+                </button>
+              </div>
+              {children}
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
 
-function ThemeToggle({ mode, onChange }: { mode: ThemeMode; onChange: (m: ThemeMode) => void }) {
-  const opts: { id: ThemeMode; label: string; icon: string }[] = [
-    { id: 'system', label: 'Match device', icon: 'monitor' },
+function PeriodMenu({
+  view, activeLabel, recent, open, mobile, setOpen, onChoose,
+}: {
+  view: Range; activeLabel?: string; recent: Range[]; open: boolean; mobile: boolean;
+  setOpen: (o: boolean) => void; onChoose: (r: Range) => void;
+}) {
+  return (
+    <Popover
+      open={open}
+      onClose={() => setOpen(false)}
+      mobile={mobile}
+      title="Reporting period"
+      trigger={
+        <button
+          type="button"
+          className="period-btn"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <Icon name="calendar" size={16} />
+          <span className="period-text">
+            <strong>{activeLabel ?? 'Custom range'}</strong>
+            <span className="period-range">{fmtRange(view.start, view.end)}</span>
+          </span>
+          <Icon name="chevron" size={16} />
+        </button>
+      }
+    >
+      <div className="opts" role="radiogroup" aria-label="Quick ranges">
+        {PRESETS.map((p) => (
+          <button
+            key={p.label}
+            type="button"
+            role="radio"
+            aria-checked={activeLabel === p.label}
+            className="opt"
+            onClick={() => onChoose(p)}
+          >
+            <span className="opt-main">
+              <strong>{p.label}</strong>
+              <span className="muted small">{fmtRange(p.start, p.end)}</span>
+            </span>
+            {activeLabel === p.label && <Icon name="check" size={18} />}
+          </button>
+        ))}
+      </div>
+      <p className="pop-h">Custom range</p>
+      <CustomRange key={rangeKey(view)} initial={view} recent={recent} onShow={onChoose} />
+    </Popover>
+  );
+}
+
+function SettingsMenu({
+  open, mobile, setOpen, theme, setTheme, explain, setExplain, canPrint, onPrint,
+}: {
+  open: boolean; mobile: boolean; setOpen: (o: boolean) => void;
+  theme: ThemeMode; setTheme: (m: ThemeMode) => void;
+  explain: boolean; setExplain: (v: boolean) => void;
+  canPrint: boolean; onPrint: () => void;
+}) {
+  const themes: { id: ThemeMode; label: string; icon: string }[] = [
+    { id: 'system', label: 'Auto', icon: 'monitor' },
     { id: 'light', label: 'Light', icon: 'sun' },
     { id: 'dark', label: 'Dark', icon: 'moon' },
   ];
   return (
-    <div className="theme" role="group" aria-label="Colour theme">
-      {opts.map((o) => (
-        <button key={o.id} type="button" aria-pressed={mode === o.id} aria-label={o.label} title={o.label} onClick={() => onChange(o.id)}>
-          <Icon name={o.icon} size={16} />
+    <Popover
+      open={open}
+      onClose={() => setOpen(false)}
+      mobile={mobile}
+      title="View options"
+      align="right"
+      trigger={
+        <button
+          type="button"
+          className="icon-btn tall"
+          aria-label="View options"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          title="View options"
+          onClick={() => setOpen(!open)}
+        >
+          <Icon name="sliders" size={19} />
         </button>
-      ))}
-    </div>
+      }
+    >
+      <p className="pop-h">Appearance</p>
+      <div className="theme-seg" role="group" aria-label="Colour theme">
+        {themes.map((o) => (
+          <button key={o.id} type="button" aria-pressed={theme === o.id} onClick={() => setTheme(o.id)}>
+            <Icon name={o.icon} size={17} />
+            {o.label}
+          </button>
+        ))}
+      </div>
+
+      <p className="pop-h">Reading</p>
+      <button type="button" role="switch" aria-checked={explain} className="opt row-switch" onClick={() => setExplain(!explain)}>
+        <span className="opt-main">
+          <strong>Plain English</strong>
+          <span className="muted small">Explain every figure in simple words</span>
+        </span>
+        <span className="switch-track"><span className="switch-dot" /></span>
+      </button>
+
+      {mobile && (
+        <>
+          <p className="pop-h">Share</p>
+          <button type="button" className="opt" disabled={!canPrint} onClick={onPrint}>
+            <span className="opt-main">
+              <strong>Print report</strong>
+              <span className="muted small">Print or save every page as a PDF</span>
+            </span>
+            <Icon name="print" size={18} />
+          </button>
+        </>
+      )}
+    </Popover>
   );
 }
 
-function ExplainSwitch({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} className="switch" onClick={() => onChange(!on)} title="Show a plain-English meaning under every figure">
-      <span className="switch-track">
-        <span className="switch-dot" />
-      </span>
-      Plain English
-    </button>
-  );
-}
-
-function CustomPanel({
-  initial,
-  recent,
-  inline,
-  onShow,
-}: {
-  initial: Range;
-  recent: Range[];
-  inline: boolean;
-  onShow: (r: Range) => void;
-}) {
+function CustomRange({ initial, recent, onShow }: { initial: Range; recent: Range[]; onShow: (r: Range) => void }) {
   const [start, setStart] = useState(initial.start);
   const [end, setEnd] = useState(initial.end);
   const [error, setError] = useState<string | null>(null);
@@ -500,8 +580,8 @@ function CustomPanel({
   };
 
   return (
-    <div className={`panel${inline ? ' panel-inline' : ''}`} id="custom-panel">
-      <form className="panel-inner" onSubmit={submit} noValidate>
+    <form className="range-form" onSubmit={submit} noValidate>
+      <div className="range-fields">
         <label className="field">
           From
           <input type="date" value={start} min={DATA_MIN} max={DATA_MAX} onChange={(e) => setStart(e.target.value)} />
@@ -510,30 +590,24 @@ function CustomPanel({
           To
           <input type="date" value={end} min={DATA_MIN} max={DATA_MAX} onChange={(e) => setEnd(e.target.value)} />
         </label>
-        <button type="submit" className="btn">
-          Show report
-        </button>
-        {recent.length > 0 && (
-          <div className="recent">
-            <span className="muted small">Already generated</span>
-            <ul>
-              {recent.map((r) => (
-                <li key={rangeKey(r)}>
-                  <button type="button" className="chip" onClick={() => onShow(r)}>
-                    {fmtRange(r.start, r.end)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
-      </form>
-    </div>
+      </div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <button type="submit" className="btn block">Apply range</button>
+      {recent.length > 0 && (
+        <div className="recent">
+          <span className="muted small">Already generated</span>
+          <ul>
+            {recent.map((r) => (
+              <li key={rangeKey(r)}>
+                <button type="button" className="chip" onClick={() => onShow(r)}>
+                  {fmtRange(r.start, r.end)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </form>
   );
 }
 

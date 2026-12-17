@@ -108,6 +108,9 @@ export function Icon({ name, size = 18 }: { name: string; size?: number }) {
         <path d="M8 20h8M12 16v4" />
       </>
     ),
+    chevron: <path d="M6 9.5l6 6 6-6" />,
+    check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+    sliders: <path d="M4 7h9M17 7h3M4 17h3M11 17h9M13 4.5v5M7 14.5v5" />,
     left: <path d="M14.5 6l-6 6 6 6" />,
     right: <path d="M9.5 6l6 6-6 6" />,
     arrow: <path d="M5 12h14M13 6l6 6-6 6" />,

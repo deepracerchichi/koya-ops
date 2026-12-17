@@ -111,6 +111,12 @@ export function Icon({ name, size = 18 }: { name: string; size?: number }) {
     left: <path d="M14.5 6l-6 6 6 6" />,
     right: <path d="M9.5 6l6 6-6 6" />,
     arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
+    print: (
+      <>
+        <path d="M7 9V3.5h10V9M7 17H4.5v-6.5A1.5 1.5 0 016 9h12a1.5 1.5 0 011.5 1.5V17H17" />
+        <rect x="7" y="14" width="10" height="6.5" rx="1" />
+      </>
+    ),
   };
   return (
     <svg

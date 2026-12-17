@@ -3,6 +3,7 @@ import { configured, fetchRuns } from './supabase';
 import { fmtDate, fmtDateTime, fmtRange } from './format';
 import { DeliveryPage, Overview, PeoplePage, QualityPage, SalesPage, type Page } from './pages';
 import { ExplainContext, Icon, useMedia, useStored, useTheme, type ThemeMode } from './ui';
+import { PrintReport } from './PrintReport';
 import type { Run } from './types';
 
 // Source data and project statuses are anchored to this reference date.
@@ -74,6 +75,7 @@ export default function App() {
   const [side, setSide] = useStored<'open' | 'closed'>('ops-side', 'open');
   const [explain, setExplain] = useStored<'on' | 'off'>('ops-explain', 'off');
   const [theme, setTheme] = useTheme();
+  const [printing, setPrinting] = useState(false);
   const mobile = useMedia('(max-width: 960px)');
   const alive = useRef(true);
 
@@ -213,15 +215,34 @@ export default function App() {
   const customPanel = panelOpen && (
     <CustomPanel key={rangeKey(view)} initial={view} recent={recent} inline={mobile} onShow={choose} />
   );
+  useEffect(() => {
+    if (!printing) return;
+    document.documentElement.classList.add('printing');
+    const done = () => setPrinting(false);
+    window.addEventListener('afterprint', done);
+    // Give the charts a moment to draw at print width before the dialog opens.
+    const t = window.setTimeout(() => window.print(), 900);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('afterprint', done);
+      document.documentElement.classList.remove('printing');
+    };
+  }, [printing]);
+
   const tools = (
     <div className="tools">
       <ExplainSwitch on={explain === 'on'} onChange={(v) => setExplain(v ? 'on' : 'off')} />
+      <button type="button" className="print-btn" disabled={!run || printing} onClick={() => setPrinting(true)}>
+        <Icon name="print" size={16} />
+        Print report
+      </button>
       <ThemeToggle mode={theme} onChange={setTheme} />
     </div>
   );
 
   return (
     <ExplainContext.Provider value={explain === 'on'}>
+      {printing && run && <PrintReport run={run} />}
       <div className={`shell${collapsed && !mobile ? ' is-collapsed' : ''}`}>
         {!mobile && (
           <aside className="side" aria-label="Report navigation">

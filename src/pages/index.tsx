@@ -1,8 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { days, fmtDate, fmtRange, num, pct, signed, splitNote, splitSummary, tagItem, type DeptKey } from '../lib/format';
 import { Donut, Gauge, HBars, PALETTE, StackedRows, TeamColumns, type Seg } from '../components/charts';
-import { Icon, Label, Meter, Split, Stat, Tile } from '../components/ui';
+import { Icon, Label, Meter, Split, Stat, Tile, useStored } from '../components/ui';
 import type { Run } from '../types';
+import { ComparePeriods } from '../components/ComparePeriods';
+import { ExitsByDepartment, OwnerLoad } from '../components/TrendPanels';
+import { WinRateChange } from '../components/WinRateChange';
+import { changeText, winRateChange, type Compare } from '../lib/compare';
 
 export const REFERENCE_DATE = '2026-06-30';
 
@@ -42,7 +46,9 @@ function List({ items, tone, empty }: { items: string[]; tone: 'risk' | 'action'
 
 /* =========================== Overview =========================== */
 
-export function Overview({ run, go }: { run: Run; go: (p: Page) => void }) {
+export function Overview({ run, go, compare, runs }: { run: Run; go: (p: Page) => void; compare?: Compare; runs?: Run[] }) {
+  const [tab, setTab] = useStored<'summary' | 'compare'>('ops-overview-tab', 'summary');
+  const points = winRateChange(run, compare?.run);
   const { sales, delivery, people_ops: people } = run.metrics;
   const { insights } = run;
   const summary = splitSummary(insights.executive_summary);
@@ -105,6 +111,21 @@ export function Overview({ run, go }: { run: Run; go: (p: Page) => void }) {
         <p className="range">{fmtRange(run.period_start, run.period_end)}</p>
       </header>
 
+      {runs && (
+        <div className="seg vs-tabs" role="group" aria-label="Overview view">
+          <button type="button" aria-pressed={tab === 'summary'} onClick={() => setTab('summary')}>
+            Summary
+          </button>
+          <button type="button" aria-pressed={tab === 'compare'} onClick={() => setTab('compare')}>
+            Compare periods
+          </button>
+        </div>
+      )}
+
+      {runs && tab === 'compare' ? (
+        <ComparePeriods run={run} runs={runs} />
+      ) : (
+        <>
       <div className="kpis">
         <div className="kpi kpi-hero">
           <p className="kpi-label">
@@ -121,6 +142,11 @@ export function Overview({ run, go }: { run: Run; go: (p: Page) => void }) {
           </p>
           <p className="kpi-value">{pct(sales.win_rate)}</p>
           <Meter value={sales.win_rate} label="Win rate" />
+          {points !== null && (
+            <p className={`change-note${points > 0 ? ' up' : points < 0 ? ' down' : ''}`}>
+              {changeText(points)} from the previous period
+            </p>
+          )}
         </div>
         <div className="kpi">
           <p className="kpi-label">
@@ -285,13 +311,15 @@ export function Overview({ run, go }: { run: Run; go: (p: Page) => void }) {
           <List items={insights.recommended_actions} tone="action" empty="No actions suggested for this period." />
         </section>
       </div>
+        </>
+      )}
     </div>
   );
 }
 
 /* =========================== Sales =========================== */
 
-export function SalesPage({ run }: { run: Run }) {
+export function SalesPage({ run, compare }: { run: Run; compare?: Compare }) {
   const { sales } = run.metrics;
   const won = sales.closed_won ?? 0;
   const lost = sales.closed_lost ?? 0;
@@ -325,6 +353,7 @@ export function SalesPage({ run }: { run: Run }) {
             plain="Deals that are still open are not counted."
           />
         </Tile>
+        {compare && <WinRateChange run={run} compare={compare} />}
         <Tile k="money_glance">
           <HBars
             items={[
@@ -468,6 +497,7 @@ export function DeliveryPage({ run }: { run: Run }) {
           </figcaption>
           <TeamColumns data={delivery.delivery_load_by_team} />
         </figure>
+        <OwnerLoad run={run} />
       </div>
       <details className="info">
         <summary>
@@ -537,6 +567,7 @@ export function PeoplePage({ run }: { run: Run }) {
             }
           />
         </Tile>
+        <ExitsByDepartment run={run} />
       </div>
       <div className="stats stats-2">
         <Stat k="time_to_hire" value={days(people.time_to_hire_days)} sub="application to start" />

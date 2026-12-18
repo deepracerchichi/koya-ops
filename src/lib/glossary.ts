@@ -136,6 +136,16 @@ export const GLOSSARY = {
     term: 'Offers accepted',
     plain: 'Candidates who said yes to a job offer in this period.',
   },
+  exits_by_dept: {
+    term: 'Exits by department',
+    plain: 'Which teams the people who left came from, next to how many people each team has.',
+    how: 'Share is that department’s exits ÷ all exits. Headcount is counted at the end of the period.',
+  },
+  owner_load: {
+    term: 'Active projects by owner',
+    plain: 'How many underway projects each person is responsible for, and how many of those are stuck.',
+    how: 'Owners above the average of those listed are highlighted. There is no set limit for how many is too many.',
+  },
   dq_notes: {
     term: 'Data quality notes',
     plain: 'Records in the source data with a problem, such as a missing value or an impossible date. Knowing about them tells you how far to trust the totals.',

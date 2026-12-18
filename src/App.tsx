@@ -1,11 +1,12 @@
 import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { configured, fetchRuns } from './lib/supabase';
+import { configured, fetchRuns, preloadPanels } from './lib/supabase';
 import { fmtDate, fmtDateTime, fmtRange } from './lib/format';
 import { DeliveryPage, Overview, PeoplePage, QualityPage, SalesPage, type Page } from './pages';
 import { ExplainContext, Icon, useMedia, useStored, useTheme, type ThemeMode } from './components/ui';
 import { PrintReport } from './components/PrintReport';
 import type { Run } from './types';
+import { previousRange, type Compare } from './lib/compare';
 
 // Source data and project statuses are anchored to this reference date.
 const REFERENCE_DATE = '2026-06-30';
@@ -115,6 +116,11 @@ export default function App() {
     return matches.sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   }, [runs, view]);
 
+  const prevRange = previousRange(view.start, view.end);
+  const prevRun = runs
+    .filter((r) => r.period_start === prevRange.start && r.period_end === prevRange.end)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+
   const recent = useMemo(() => {
     const seen = new Map<string, Range>();
     for (const r of [...runs].sort((a, b) => b.created_at.localeCompare(a.created_at))) {
@@ -208,12 +214,18 @@ export default function App() {
 
   const startPrint = () => {
     setOpen(null);
-    setPrinting(true);
+    if (!run) return;
+    // Have the department and owner figures in hand before the pages are drawn.
+    void preloadPanels(run.id).then(() => alive.current && setPrinting(true));
   };
+
+  // Only offer a comparison when the earlier period is inside the source data.
+  const compare: Compare | undefined =
+    !validate(prevRange) ? { range: prevRange, run: prevRun, open: () => choose(prevRange) } : undefined;
 
   return (
     <ExplainContext.Provider value={explain === 'on'}>
-      {printing && run && <PrintReport run={run} />}
+      {printing && run && <PrintReport run={run} compare={compare && { range: compare.range, run: compare.run }} />}
       <div className={`shell${collapsed && !mobile ? ' is-collapsed' : ''}`}>
         {!mobile && (
           <aside className="side" aria-label="Report navigation">
@@ -343,8 +355,8 @@ export default function App() {
 
             {load.status === 'ready' && run && (
               <>
-                {page === 'overview' && <Overview run={run} go={go} />}
-                {page === 'sales' && <SalesPage run={run} />}
+                {page === 'overview' && <Overview run={run} go={go} compare={compare} runs={runs} />}
+                {page === 'sales' && <SalesPage run={run} compare={compare} />}
                 {page === 'delivery' && <DeliveryPage run={run} />}
                 {page === 'people' && <PeoplePage run={run} />}
                 {page === 'quality' && <QualityPage run={run} />}

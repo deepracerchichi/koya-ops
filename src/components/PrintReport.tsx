@@ -2,9 +2,10 @@ import { DeliveryPage, Overview, PeoplePage, QualityPage, SalesPage } from '../p
 import { fmtDateTime, fmtRange } from '../lib/format';
 import { ExplainContext } from './ui';
 import type { Run } from '../types';
+import type { Compare } from '../lib/compare';
 
 // Every page of the report, stacked, for printing or saving as a PDF.
-export function PrintReport({ run }: { run: Run }) {
+export function PrintReport({ run, compare }: { run: Run; compare?: Compare }) {
   const noop = () => {};
   return (
     <ExplainContext.Provider value={false}>
@@ -16,10 +17,10 @@ export function PrintReport({ run }: { run: Run }) {
           </p>
         </header>
         <section className="print-page">
-          <Overview run={run} go={noop} />
+          <Overview run={run} go={noop} compare={compare} />
         </section>
         <section className="print-page">
-          <SalesPage run={run} />
+          <SalesPage run={run} compare={compare} />
         </section>
         <section className="print-page">
           <DeliveryPage run={run} />

@@ -38,7 +38,7 @@ Open the address it prints (usually http://localhost:5173).
 - **Sidebar:** collapses to an icon rail on desktop. On phones the sidebar becomes a bottom tab bar, and the period and appearance controls sit behind the menu button at the top.
 - **Dark mode:** light, dark, or match the device. The choice is remembered in the browser.
 - **Charts:** built with Recharts. Hover for plain-English tooltips, click a legend row to hide a slice or series, and click a bar in the data-quality chart to filter the notes below it.
-- **Plain English:** every figure has an (i) button that explains it in everyday words and how it is worked out. The Plain English switch in the top bar shows those explanations under every label. The wording lives in `src/glossary.ts`.
+- **Plain English:** every figure has an (i) button that explains it in everyday words and how it is worked out. The Plain English switch in the top bar shows those explanations under every label. The wording lives in `src/lib/glossary.ts`.
 - **Overview summary:** the AI text is split by department when it starts each part with "Sales:", "Delivery:" or "People Ops:". Otherwise it is shown as plain text.
 
 ## Periods

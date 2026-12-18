@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { GLOSSARY, type GlossKey } from './glossary';
+import { GLOSSARY, type GlossKey } from '../lib/glossary';
 
 /* ---------- small hooks ---------- */
 

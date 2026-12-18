@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { Run } from './types';
+import type { Run } from '../types';
 
 // Only the public (anon or publishable) key belongs here.
 // The service role key must never be used in this app.

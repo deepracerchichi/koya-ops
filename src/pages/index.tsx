@@ -1,8 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { days, fmtDate, fmtRange, num, pct, signed, splitNote, splitSummary, tagItem, type DeptKey } from './format';
-import { Donut, Gauge, HBars, PALETTE, StackedRows, TeamColumns, type Seg } from './charts';
-import { Icon, Label, Meter, Split, Stat, Tile } from './ui';
-import type { Run } from './types';
+import { days, fmtDate, fmtRange, num, pct, signed, splitNote, splitSummary, tagItem, type DeptKey } from '../lib/format';
+import { Donut, Gauge, HBars, PALETTE, StackedRows, TeamColumns, type Seg } from '../components/charts';
+import { Icon, Label, Meter, Split, Stat, Tile } from '../components/ui';
+import type { Run } from '../types';
 
 export const REFERENCE_DATE = '2026-06-30';
 

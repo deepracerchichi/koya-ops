@@ -15,7 +15,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { num, pct } from './format';
+import { num, pct } from '../lib/format';
 import { useMedia } from './ui';
 
 export interface Seg {

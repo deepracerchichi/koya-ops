@@ -1,10 +1,10 @@
 import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { configured, fetchRuns } from './supabase';
-import { fmtDate, fmtDateTime, fmtRange } from './format';
+import { configured, fetchRuns } from './lib/supabase';
+import { fmtDate, fmtDateTime, fmtRange } from './lib/format';
 import { DeliveryPage, Overview, PeoplePage, QualityPage, SalesPage, type Page } from './pages';
-import { ExplainContext, Icon, useMedia, useStored, useTheme, type ThemeMode } from './ui';
-import { PrintReport } from './PrintReport';
+import { ExplainContext, Icon, useMedia, useStored, useTheme, type ThemeMode } from './components/ui';
+import { PrintReport } from './components/PrintReport';
 import type { Run } from './types';
 
 // Source data and project statuses are anchored to this reference date.

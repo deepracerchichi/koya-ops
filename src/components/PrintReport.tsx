@@ -1,7 +1,7 @@
-import { DeliveryPage, Overview, PeoplePage, QualityPage, SalesPage } from './pages';
-import { fmtDateTime, fmtRange } from './format';
+import { DeliveryPage, Overview, PeoplePage, QualityPage, SalesPage } from '../pages';
+import { fmtDateTime, fmtRange } from '../lib/format';
 import { ExplainContext } from './ui';
-import type { Run } from './types';
+import type { Run } from '../types';
 
 // Every page of the report, stacked, for printing or saving as a PDF.
 export function PrintReport({ run }: { run: Run }) {
